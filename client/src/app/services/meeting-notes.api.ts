@@ -48,11 +48,12 @@ export class MeetingNotesApi {
       .pipe(catchError(handleError('Error uploading meeting note')));
   }
 
-  getMeetingNoteUrl(projectId: string, noteId: string): Observable<string> {
-    return new Observable((observer) => {
-      const url = `${environment.meetingNotesUrl}/projects/${projectId}/transcripts/${noteId}/audio`;
-      observer.next(url);
-      observer.complete();
-    });
+  getMeetingNoteFile(projectId: string, noteId: string): Observable<Blob> {
+    return this.http
+      .get(
+        `${environment.meetingNotesUrl}/projects/${projectId}/transcripts/${noteId}/audio`,
+        { responseType: 'blob' }
+      )
+      .pipe(catchError(handleError('Error fetching meeting note file')));
   }
 }

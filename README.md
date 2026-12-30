@@ -39,6 +39,8 @@ the client can then be accessed at [http://localhost:4200](http://localhost:4200
 
 **PAY ATTENTION: This docker setup is running in network mode host. So make sure that it is enabled in your docker settings and that all ports are free.**
 
+To run the system on your own server, see [deploy/README.md](./deploy/README.md).
+
 ## System Design
 
 ### Architecture

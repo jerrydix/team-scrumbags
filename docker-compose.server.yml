@@ -1,0 +1,17 @@
+services:
+  # client and genai are built from this repository, because the published images
+  # do not contain the changes this setup relies on
+  client:
+    image: trace-client:local
+    build: ./client
+    pull_policy: build
+
+  genai:
+    image: trace-genai:local
+    build: ./genai
+    pull_policy: build
+    environment:
+      - OPENAI_BASE_URL=${GENAI_OPENAI_BASE_URL:-https://morpheus.cit.tum.de/api}
+      - OPENAI_API_KEY=${GENAI_OPENAI_API_KEY:?set GENAI_OPENAI_API_KEY in .env}
+      - OPENAI_MODEL=${GENAI_OPENAI_MODEL:-cyankiwi/Qwen3.8-Flash-Next-AWQ-INT4}
+      - LLM_DISABLE_THINKING=${GENAI_LLM_DISABLE_THINKING:-true}

@@ -1,1 +1,6 @@
-<button mat-button (click)="openFile()">Reopen File</button>
+@if (isLoading()) {
+<mat-spinner diameter="40"></mat-spinner>
+} @if (fileUrl(); as url) {
+<!-- a video element plays both audio and video recordings -->
+<video class="max-w-full" controls [src]="url"></video>
+}

@@ -8,6 +8,7 @@ from langchain.prompts import PromptTemplate
 from langchain.schema import Document
 from langchain_nomic import NomicEmbeddings
 from langchain_ollama import OllamaLLM, ChatOllama
+from langchain_openai import ChatOpenAI
 from langchain_weaviate.vectorstores import WeaviateVectorStore
 from pydantic import SecretStr
 
@@ -18,6 +19,12 @@ load_dotenv()
 OLLAMA_CLOUD_URL = os.getenv("OLLAMA_CLOUD_URL", "https://gpu.aet.cit.tum.de/ollama")
 OLLAMA_LOCAL_URL = os.getenv("OLLAMA_LOCAL_URL", "http://ollama:11434")
 NOMIC_API_KEY = os.getenv("NOMIC_API_KEY", None)
+
+OPENAI_BASE_URL = os.getenv("OPENAI_BASE_URL")
+OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "")
+OPENAI_MODEL = os.getenv("OPENAI_MODEL", "cyankiwi/Qwen3.8-Flash-Next-AWQ-INT4")
+# For Qwen3-style models served by vLLM; providers that don't know the parameter reject it
+LLM_DISABLE_THINKING = os.getenv("LLM_DISABLE_THINKING", "").lower() in ("1", "true")
 
 # Initialize embeddings lazily
 _embeddings = None
@@ -36,35 +43,48 @@ def get_embeddings():
 
 def is_reachable(url: str) -> bool:
     try:
-        response = httpx.get(f"{url}/tags", timeout=3)
+        response = httpx.get(url, timeout=3)
         return response.status_code == 200
     except httpx.RequestError:
         return False
 
 
 def is_local():
-    if OLLAMA_LOCAL_URL and is_reachable(OLLAMA_LOCAL_URL):
+    if OLLAMA_LOCAL_URL and is_reachable(f"{OLLAMA_LOCAL_URL.rstrip('/')}/api/tags"):
         return True
-    elif OLLAMA_CLOUD_URL and is_reachable(OLLAMA_CLOUD_URL):
+    elif OLLAMA_CLOUD_URL and is_reachable(f"{OLLAMA_CLOUD_URL}/tags"):
         return False
     else:
         raise RuntimeError("Neither local nor cloud Ollama server is reachable.")
 
 
-if is_local():
-    llm = OllamaLLM(model="llama3.2",
-                    base_url=os.getenv("OLLAMA_LOCAL_URL", "http://ollama:11434"),
-                    temperature=0.1)
-else:
+def create_llm():
+    if OPENAI_BASE_URL:
+        return ChatOpenAI(
+            model=OPENAI_MODEL,
+            base_url=OPENAI_BASE_URL,
+            api_key=SecretStr(OPENAI_API_KEY),
+            temperature=0.1,
+            extra_body={"chat_template_kwargs": {"enable_thinking": False}} if LLM_DISABLE_THINKING else None
+        )
+
+    if is_local():
+        return OllamaLLM(model="llama3.2",
+                         base_url=OLLAMA_LOCAL_URL,
+                         temperature=0.1)
+
     TOKEN = SecretStr(os.getenv("OPEN_WEBUI_BEARER"))
 
-    llm = ChatOllama(
+    return ChatOllama(
         model="llama3.3:latest",
         base_url=OLLAMA_CLOUD_URL,
         client_kwargs={"headers": {
             "Authorization": f"Bearer {TOKEN.get_secret_value()}"
         }}
     )
+
+
+llm = create_llm()
 
 
 async def summarize_entries(projectId: str, start: int, end: int, userIds: list[str]):
