@@ -20,9 +20,9 @@ export class SettingsSdlcInfoDialog {
   private projectService = inject(ProjectService);
   private dialogRef = inject(MatDialogRef<SettingsSdlcInfoDialog>);
 
-  protected websocketUrl = computed(() => {
+  protected webhookUrl = computed(() => {
     const projectId = this.projectService.selectedProjectId();
-    return `${environment.sdlcUrl}/projects/${projectId}/websocket/github`;
+    return `${environment.sdlcUrl}/projects/${projectId}/webhook/github`;
   })
 
   onCancel() {
