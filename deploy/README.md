@@ -102,6 +102,7 @@ If port 8443 is taken, set `TRACE_PORT` in `.env` and use the same port in the C
 - **Sign-up is off**, so only users you create can log in. You can turn it on in Keycloak under _Realm settings > Login_. The communication, transcription and AI services only check that a user is logged in, not that they belong to the project. Anyone with an account who knows a project's ID can read its messages, recordings and summaries.
 - **The realm file is only read once.** After the first start, change login settings in Keycloak, not in `deploy/keycloak/trace-realm.json`.
 - **Discord bot:** create it in the [Developer Portal](https://discord.com/developers/applications) and turn on _Server Members Intent_ and _Message Content Intent_ on its _Bot_ page. TRACE shows the link to invite it in the project settings.
+- **GitHub webhook:** TRACE asks for a webhook secret in the project settings. Make one up with `openssl rand -hex 32` and enter the same value on GitHub. The _Platform User Id_ is the number from `https://api.github.com/users/<username>`, not the username. TRACE only stores what happens after the webhook was added.
 - **Another language model:** any OpenAI-compatible server works, see the optional section in `.env`.
 - **Changing the embedding model**, or updating from a version that used Nomic, only works after deleting the saved entries. Until then, new entries are rejected and questions fail. This deletes the entries of all projects, which then have to be imported again:
 
