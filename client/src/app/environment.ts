@@ -10,6 +10,7 @@ declare global {
       keycloakUrl?: string;
       keycloakRealm?: string;
       keycloakClient?: string;
+      discordBotId?: string;
       debug?: boolean;
     };
   }
@@ -31,5 +32,7 @@ export const environment = {
   keycloakUrl: window.env?.keycloakUrl ?? `${window.location.origin}/keycloak`,
   keycloakRealm: window.env?.keycloakRealm ?? 'trace',
   keycloakClient: window.env?.keycloakClient ?? 'trace-api',
+  // empty if the container does not set COMM_DISCORD_BOT_ID
+  discordBotId: window.env?.discordBotId || '1377229494263222302',
   debug: window.env?.debug ?? false,
 };

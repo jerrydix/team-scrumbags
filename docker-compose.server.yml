@@ -10,8 +10,47 @@ services:
     image: trace-genai:local
     build: ./genai
     pull_policy: build
+    depends_on:
+      embeddings:
+        condition: service_healthy
     environment:
       - OPENAI_BASE_URL=${GENAI_OPENAI_BASE_URL:-https://morpheus.cit.tum.de/api}
       - OPENAI_API_KEY=${GENAI_OPENAI_API_KEY:?set GENAI_OPENAI_API_KEY in .env}
       - OPENAI_MODEL=${GENAI_OPENAI_MODEL:-cyankiwi/Qwen3.8-Flash-Next-AWQ-INT4}
       - LLM_DISABLE_THINKING=${GENAI_LLM_DISABLE_THINKING:-true}
+      - EMBEDDINGS_BASE_URL=http://embeddings:8080/v1
+
+  embeddings:
+    image: ghcr.io/ggml-org/llama.cpp:server-b13741
+    restart: unless-stopped
+    command:
+      - --embeddings
+      - --pooling
+      - cls
+      - -hf
+      - ggml-org/bge-m3-Q8_0-GGUF
+      - --ctx-size
+      - "4096"
+      - --batch-size
+      - "4096"
+      - --ubatch-size
+      - "4096"
+      - --parallel
+      - "1"
+      - --threads
+      - "2"
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8080"
+    volumes:
+      - embeddings_model:/root/.cache
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: 5s
+      retries: 10
+      timeout: 5s
+      start_period: 15m
+
+volumes:
+  embeddings_model:

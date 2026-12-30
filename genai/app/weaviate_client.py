@@ -7,6 +7,8 @@ import weaviate
 import weaviate.classes.config as wc
 from dotenv import load_dotenv
 from langchain_nomic import NomicEmbeddings
+from langchain_openai import OpenAIEmbeddings
+from pydantic import SecretStr
 from weaviate.collections.classes.filters import Filter
 from weaviate.util import generate_uuid5
 
@@ -14,6 +16,10 @@ load_dotenv()
 
 WEAVIATE_URL = os.getenv("WEAVIATE_URL", "http://weaviate:6969/")
 NOMIC_API_KEY = os.getenv("NOMIC_API_KEY", None)
+EMBEDDINGS_BASE_URL = os.getenv("EMBEDDINGS_BASE_URL")
+EMBEDDINGS_MODEL = os.getenv("EMBEDDINGS_MODEL", "bge-m3")
+# The embeddings server rejects texts over its limit of 4096 tokens
+MAX_EMBEDDED_CHARS = 4000
 COLLECTION_NAME = "ContentEntries"
 
 # Initialize client and embeddings lazily
@@ -51,11 +57,19 @@ def get_client():
 def get_embeddings():
     global _embeddings
     if _embeddings is None:
-        _embeddings = NomicEmbeddings(
-            model="nomic-embed-text-v1.5",
-            dimensionality=256,
-            nomic_api_key=NOMIC_API_KEY
-        )
+        if EMBEDDINGS_BASE_URL:
+            _embeddings = OpenAIEmbeddings(
+                model=EMBEDDINGS_MODEL,
+                base_url=EMBEDDINGS_BASE_URL,
+                api_key=SecretStr("unused"),
+                check_embedding_ctx_length=False
+            )
+        else:
+            _embeddings = NomicEmbeddings(
+                model="nomic-embed-text-v1.5",
+                dimensionality=256,
+                nomic_api_key=NOMIC_API_KEY
+            )
     return _embeddings
 
 
@@ -96,7 +110,8 @@ def store_entry(entry: dict):
                                                                       tz=timezone.utc).isoformat()
 
         content_text = str(entry["content"])
-        vector = get_embeddings().embed_documents([content_text])[0]
+        embedded_text = content_text[:MAX_EMBEDDED_CHARS] if EMBEDDINGS_BASE_URL else content_text
+        vector = get_embeddings().embed_documents([embedded_text])[0]
 
         metadata = entry["metadata"]
 
@@ -122,7 +137,7 @@ def store_entry(entry: dict):
         print(f"Error storing entry in Weaviate: {e}")
 
 
-def get_entries(projectId: str, start: int, end: int) -> List:
+def get_entries(projectId: str, start: int, end: int, limit: int = 300) -> List:
     try:
         client = get_client()
         collection = client.collections.get(COLLECTION_NAME)
@@ -142,7 +157,7 @@ def get_entries(projectId: str, start: int, end: int) -> List:
                     Filter.by_property("timestamp").greater_or_equal(start_dt) &
                     Filter.by_property("timestamp").less_or_equal(end_dt)
             ),
-            limit=300
+            limit=limit
         )
 
         print(f"Found {len(results.objects)} objects in collection {COLLECTION_NAME}")

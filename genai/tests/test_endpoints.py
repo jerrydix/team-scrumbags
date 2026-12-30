@@ -717,7 +717,7 @@ async def test_app_startup():
     with patch('app.main.init_db') as mock_init_db, \
             patch('app.weaviate_client.init_collection') as mock_init_collection, \
             patch('app.main.connect_robust') as mock_connect, \
-            patch('app.langchain_provider.get_embeddings') as mock_embeddings, \
+            patch('app.weaviate_client.get_embeddings') as mock_embeddings, \
             patch('app.weaviate_client.get_client') as mock_client:
         mock_init_db.return_value = AsyncMock()
         mock_init_collection.return_value = AsyncMock()

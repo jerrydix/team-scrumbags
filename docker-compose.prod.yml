@@ -53,6 +53,7 @@ services:
       - KEYCLOAK_URL=https://auth.${DOMAIN}
       - KEYCLOAK_REALM=trace
       - KEYCLOAK_CLIENT=trace-api
+      - COMM_DISCORD_BOT_ID=${COMM_DISCORD_BOT_ID:-1377229494263222302}
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.client.rule=Host(`${DOMAIN}`)"

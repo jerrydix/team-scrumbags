@@ -11,5 +11,6 @@
   window["env"]["keycloakUrl"] = "${KEYCLOAK_URL}";
   window["env"]["keycloakRealm"] = "${KEYCLOAK_REALM}";
   window["env"]["keycloakClient"] = "${KEYCLOAK_CLIENT}";
+  window["env"]["discordBotId"] = "${COMM_DISCORD_BOT_ID}";
   window["env"]["debug"] = "${DEBUG}";
 })(this);

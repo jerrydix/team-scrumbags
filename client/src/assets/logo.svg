@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>TRACE</title>
+  <rect width="64" height="64" rx="15" fill="#005cbb"/>
+  <g fill="none" stroke-width="8" stroke-linecap="round">
+    <path d="M50 17h-6a12 12 0 0 0-12 12" stroke="#7cd0ff"/>
+    <path d="M14 17h6a12 12 0 0 1 12 12v18" stroke="#fff"/>
+  </g>
+</svg>

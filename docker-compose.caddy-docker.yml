@@ -1,0 +1,12 @@
+# Needed in addition to docker-compose.caddy.yml if Caddy runs in Docker
+services:
+  reverse-proxy:
+    networks:
+      caddy:
+        aliases:
+          - trace
+
+networks:
+  caddy:
+    name: ${CADDY_NETWORK:?set CADDY_NETWORK in .env}
+    external: true

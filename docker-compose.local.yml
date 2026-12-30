@@ -14,6 +14,7 @@ services:
       - KEYCLOAK_URL=http://localhost:7999
       - KEYCLOAK_REALM=${KEYCLOAK_REALM:-trace}
       - KEYCLOAK_CLIENT=${KEYCLOAK_CLIENT:-trace-api}
+      - COMM_DISCORD_BOT_ID=${COMM_DISCORD_BOT_ID:-1377229494263222302}
       - DEBUG=${DEBUG:-false}
 
   project-management:

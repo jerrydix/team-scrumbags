@@ -6,11 +6,11 @@ from langchain.chains import RetrievalQA
 from langchain.chains.summarize import load_summarize_chain
 from langchain.prompts import PromptTemplate
 from langchain.schema import Document
-from langchain_nomic import NomicEmbeddings
 from langchain_ollama import OllamaLLM, ChatOllama
 from langchain_openai import ChatOpenAI
 from langchain_weaviate.vectorstores import WeaviateVectorStore
 from pydantic import SecretStr
+from weaviate.classes.query import Filter
 
 from app import weaviate_client as wc
 
@@ -18,27 +18,12 @@ load_dotenv()
 
 OLLAMA_CLOUD_URL = os.getenv("OLLAMA_CLOUD_URL", "https://gpu.aet.cit.tum.de/ollama")
 OLLAMA_LOCAL_URL = os.getenv("OLLAMA_LOCAL_URL", "http://ollama:11434")
-NOMIC_API_KEY = os.getenv("NOMIC_API_KEY", None)
 
 OPENAI_BASE_URL = os.getenv("OPENAI_BASE_URL")
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "")
 OPENAI_MODEL = os.getenv("OPENAI_MODEL", "cyankiwi/Qwen3.8-Flash-Next-AWQ-INT4")
 # For Qwen3-style models served by vLLM; providers that don't know the parameter reject it
 LLM_DISABLE_THINKING = os.getenv("LLM_DISABLE_THINKING", "").lower() in ("1", "true")
-
-# Initialize embeddings lazily
-_embeddings = None
-
-
-def get_embeddings():
-    global _embeddings
-    if _embeddings is None:
-        _embeddings = NomicEmbeddings(
-            model="nomic-embed-text-v1.5",
-            dimensionality=256,
-            nomic_api_key=NOMIC_API_KEY
-        )
-    return _embeddings
 
 
 def is_reachable(url: str) -> bool:
@@ -149,28 +134,22 @@ async def summarize_entries(projectId: str, start: int, end: int, userIds: list[
 
 
 async def answer_question(projectId: str, question: str):
-    contents = wc.get_entries(projectId, -1, -1)
-    if not contents or len(contents) == 0:
+    if not wc.get_entries(projectId, -1, -1, limit=1):
         return {"result": "No entries found for the given parameters."}
 
-    # LangChain Documents
-    docs = [Document(id=str(obj.uuid),
-                     metadata={
-                         "type": obj.properties.get("type", "unknown"),
-                         "user": obj.properties.get("user", "unknown"),
-                         "timestamp": obj.properties["timestamp"],
-                         "projectId": obj.properties["projectId"]
-                     },
-                     page_content=obj.properties["content"]) for obj in contents]
-
-    vectorstore = WeaviateVectorStore.from_documents(
-        documents=docs,
-        embedding=get_embeddings(),
+    vectorstore = WeaviateVectorStore(
         client=wc.client,
-        collection_name=wc.COLLECTION_NAME,
+        index_name=wc.COLLECTION_NAME,
+        text_key="content",
+        embedding=wc.get_embeddings(),
+        attributes=["type", "user", "timestamp", "projectId"],
     )
 
-    retriever = vectorstore.as_retriever(search_kwargs={"k": 8, "alpha": 0.5})
+    retriever = vectorstore.as_retriever(search_kwargs={
+        "k": 8,
+        "alpha": 0.5,
+        "filters": Filter.by_property("projectId").equal(projectId)
+    })
     qa_chain = RetrievalQA.from_chain_type(
         llm=llm,
         chain_type="stuff",

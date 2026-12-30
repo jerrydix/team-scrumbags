@@ -1,0 +1,24 @@
+# For a server where Caddy already uses ports 80 and 443 and handles the certificates
+services:
+  reverse-proxy:
+    command:
+      - "--providers.docker=true"
+      - "--providers.docker.exposedByDefault=false"
+      - "--entrypoints.websecure.address=:443"
+      - "--entrypoints.websecure.transport.respondingTimeouts.readTimeout=30m"
+      # only Caddy can reach this port, so its X-Forwarded headers can be trusted
+      - "--entrypoints.websecure.forwardedHeaders.insecure=true"
+      - "--api.dashboard=true"
+      - "--api.insecure=false"
+    ports: !override
+      - "127.0.0.1:${TRACE_PORT:-8443}:443"
+
+  # these two would otherwise reach Keycloak through the certificate of Traefik
+  project-management:
+    environment:
+      - KEYCLOAK_AUTH_SERVER_URL=http://keycloak:8080
+      - SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI=http://keycloak:8080/realms/trace/protocol/openid-connect/certs
+
+  sdlc:
+    environment:
+      - SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI=http://keycloak:8080/realms/trace/protocol/openid-connect/certs
