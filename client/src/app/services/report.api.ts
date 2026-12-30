@@ -58,7 +58,10 @@ export class ReportApi {
       params.append('startTime', periodStart.getTime().toString());
     }
     if (periodEnd) {
-      params.append('endTime', periodEnd.getTime().toString());
+      // the date picker returns midnight, but the selected day should be included
+      const endOfDay = new Date(periodEnd);
+      endOfDay.setHours(23, 59, 59, 999);
+      params.append('endTime', endOfDay.getTime().toString());
     }
     if (userIds && userIds.length > 0) {
       userIds.forEach((id) => params.append('userIds', id));

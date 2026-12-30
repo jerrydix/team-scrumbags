@@ -54,8 +54,8 @@ export class ReportService {
   }
 
   private async pollReport(projectId: string, reportId: string, count = 0) {
-    if (count >= 10) {
-      console.warn(`Polling stopped for report ${reportId} after 10 attempts.`);
+    if (count >= 60) {
+      console.warn(`Polling stopped for report ${reportId} after 60 attempts.`);
       return;
     }
 

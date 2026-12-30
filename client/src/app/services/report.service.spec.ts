@@ -288,14 +288,14 @@ describe('ReportService', () => {
       expect(mockReportApi.getReportbyId).toHaveBeenCalledWith('project-1', 'loading-report');
     }));
 
-    it('should stop polling after 10 attempts', fakeAsync(() => {
+    it('should stop polling after 60 attempts', fakeAsync(() => {
       spyOn(console, 'warn');
       
-      (service as unknown as { pollReport: (projectId: string, reportId: string, count?: number) => void }).pollReport('project-1', 'stuck-report', 10);
+      (service as unknown as { pollReport: (projectId: string, reportId: string, count?: number) => void }).pollReport('project-1', 'stuck-report', 60);
       tick(5000);
       
       expect(mockReportApi.getReportbyId).not.toHaveBeenCalled();
-      expect(console.warn).toHaveBeenCalledWith('Polling stopped for report stuck-report after 10 attempts.');
+      expect(console.warn).toHaveBeenCalledWith('Polling stopped for report stuck-report after 60 attempts.');
     }));
 
     it('should set default name for polled report without name', fakeAsync(() => {

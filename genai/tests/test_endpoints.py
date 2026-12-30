@@ -10,7 +10,7 @@ from httpx import AsyncClient, ASGITransport
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker
 
-from app.db import Base, async_session, Summary, Message
+from app.db import Base, async_session, fail_interrupted_generations, Summary, Message
 from app.main import app
 from app.models import ContentEntry, Metadata
 
@@ -296,6 +296,51 @@ class TestSummaryEndpoints:
         data = response.json()
         assert data["startTime"] == -1
         assert data["endTime"] == -1
+
+    @pytest.mark.asyncio(loop_scope="session")
+    async def test_get_summary_with_only_a_start_time(self, client: AsyncClient):
+        response = await client.post(f"/projects/{TEST_PROJECT_ID}/summary", params={"startTime": 1640995200000})
+        assert response.status_code == 202
+
+    @pytest.mark.asyncio(loop_scope="session")
+    @pytest.mark.parametrize("end_time, text", [
+        (1641081600, "Error generating summary: model not reachable"),
+        (1641081600, "No content found for the given parameters. Error generating summary."),
+        (-1, "Summary of everything so far"),
+    ])
+    async def test_get_summary_replaces_failed_and_outdated_ones(self, client: AsyncClient, test_session_factory,
+                                                                 end_time, text):
+        async with test_session_factory() as session:
+            old_summary = Summary(projectId=TEST_PROJECT_ID, startTime=-1, endTime=end_time, userIds=[],
+                                  summary=text, loading=False, generatedAt=int(time.time() * 1000))
+            session.add(old_summary)
+            await session.commit()
+
+        response = await client.post(f"/projects/{TEST_PROJECT_ID}/summary", params={"endTime": end_time})
+
+        assert response.status_code == 202
+        data = response.json()
+        assert data["id"] == old_summary.id
+        assert data["loading"] is True
+        assert data["summary"] == ""
+
+    @pytest.mark.asyncio(loop_scope="session")
+    async def test_restart_ends_interrupted_generations(self, client: AsyncClient, test_session_factory):
+        async with test_session_factory() as session:
+            summary = Summary(projectId=TEST_PROJECT_ID, startTime=-1, endTime=-1, userIds=[],
+                              summary="", loading=True, generatedAt=0)
+            message = Message(projectId=TEST_PROJECT_ID, userId=TEST_USER_ID, isGenerated=True,
+                              content="", timestamp=0, loading=True)
+            session.add_all([summary, message])
+            await session.commit()
+
+        await fail_interrupted_generations()
+
+        async with test_session_factory() as session:
+            for old in (await session.get(Summary, summary.id), await session.get(Message, message.id)):
+                assert old.loading is False
+        response = await client.post(f"/projects/{TEST_PROJECT_ID}/summary")
+        assert response.status_code == 202
 
     @pytest.mark.asyncio(loop_scope="session")
     async def test_refresh_summary(self, client: AsyncClient):

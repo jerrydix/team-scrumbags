@@ -1,7 +1,7 @@
 import os
 
 from dotenv import load_dotenv
-from sqlalchemy import Column, String, Text, Integer, BigInteger, UniqueConstraint, JSON, Computed, Boolean
+from sqlalchemy import Column, String, Text, Integer, BigInteger, UniqueConstraint, JSON, Computed, Boolean, update
 from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker
 from sqlalchemy.orm import declarative_base
 
@@ -57,3 +57,14 @@ class Message(Base):
 async def init_db():
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
+
+
+async def fail_interrupted_generations():
+    """Whatever is still loading at startup was cut off by a restart and would load forever"""
+    reason = "the AI service was restarted, please try again."
+    async with async_session() as session:
+        await session.execute(update(Summary).where(Summary.loading.is_(True)).values(
+            loading=False, summary=f"Error generating summary: {reason}"))
+        await session.execute(update(Message).where(Message.loading.is_(True)).values(
+            loading=False, content=f"Error generating answer: {reason}"))
+        await session.commit()

@@ -18,7 +18,7 @@ from sqlalchemy import select, update
 
 from app import weaviate_client as wc
 from app.db import async_session, Summary, Message
-from app.db import init_db
+from app.db import fail_interrupted_generations, init_db
 from app.langchain_provider import summarize_entries, answer_question
 from app.models import ContentEntry
 from app.queue_consumer import consume
@@ -75,6 +75,7 @@ async def start_queue_consumer_with_retry():
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     await init_db()
+    await fail_interrupted_generations()
     wc.init_collection()
 
     # Start queue consumer in background with retry logic
@@ -208,11 +209,20 @@ async def health_check():
     }
 
 
+def is_up_to_date(summary: Summary) -> bool:
+    if summary.loading:
+        return True
+    failed = summary.summary.startswith(("Error generating summary", "No content found"))
+    range_is_over = -1 < summary.endTime < summary.generatedAt
+    return range_is_over and not failed
+
+
 @app.post(
     "/projects/{projectId}/summary",
     summary="Generate or retrieve project summary",
     description="Generates an AI summary of content entries for a project within a specified time range. "
-                "If a summary already exists for the same parameters, it returns the cached version. "
+                "If a summary of a finished time range already exists for the same parameters, "
+                "it returns the cached version. "
                 "Otherwise, generates a new summary asynchronously.",
     responses={
         200: {"description": "Summary generated or retrieved successfully"},
@@ -232,7 +242,7 @@ async def generate_summary(
                                      description="Optional list of user UUIDs to focus the summary on specific users",
                                      examples=[["456e7890-e12f-34a5-b678-526614174111"]])
 ):
-    if startTime > endTime:
+    if endTime != -1 and startTime > endTime:
         raise HTTPException(
             status_code=422,
             detail="startTime must be ≤ endTime",
@@ -256,7 +266,7 @@ async def generate_summary(
             None
         )
 
-        if existing_summary:
+        if existing_summary and is_up_to_date(existing_summary):
             print("Existing summary found, returning it...")
             summary = {
                 "id": existing_summary.id,
@@ -273,15 +283,15 @@ async def generate_summary(
         print("No existing summary found, generating new one...")
         # Generate and store new summary
 
-        placeholder = Summary(
+        placeholder = existing_summary or Summary(
             projectId=str(projectId),
             startTime=startTime,
             endTime=endTime,
             userIds=input_user_ids,
-            loading=True,
-            generatedAt=int(time.time() * 1000),
-            summary="",
         )
+        placeholder.loading = True
+        placeholder.generatedAt = int(time.time() * 1000)
+        placeholder.summary = ""
         session.add(placeholder)
         await session.commit()
         await session.refresh(placeholder)
@@ -328,7 +338,7 @@ async def refresh_summary(
                                      description="Optional list of user UUIDs to focus the summary on specific users",
                                      examples=[["456e7890-e12f-34a5-b678-526614174111"]])
 ):
-    if startTime > endTime:
+    if endTime != -1 and startTime > endTime:
         raise HTTPException(
             status_code=422,
             detail="startTime must be ≤ endTime",
